@@ -1,3 +1,5 @@
+Uygulama linki: https://app.example.com/
+
 🛡️ Accident Fault Analysis: Yapay Zeka Destekli Akıllı Hasar Asistanı
 
 English Version Below
