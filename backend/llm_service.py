@@ -1,19 +1,35 @@
 import os
-import os
 import json
 from groq import Groq
 from dotenv import load_dotenv
 
 load_dotenv()
 
+
 class LLMService:
     def __init__(self):
-
         api_key = os.getenv("GROQ_API_KEY")
         if not api_key:
             print("⚠️ [SYSTEM] GROQ_API_KEY bulunamadı!")
         self.client = Groq(api_key=api_key)
         self.model = "llama-3.1-8b-instant"
+
+    def _unclear_response(self) -> dict:
+        return {
+            "summary": "Beyan analiz edilemedi.",
+            "type": "Belirsiz",
+            "fault": {"user": 50, "other": 50},
+            "justification": "Kaza beyanınız anlaşılamadı, lütfen daha detaylı bilgi verin.",
+            "confidence": 0.0,
+            "urgency": "Düşük",
+            "recommendedActions": [
+                "Nerede ve ne zaman olduğunu belirtin.",
+                "Karşı tarafın ne yaptığını açıklayın.",
+                "Işık, hız, yön gibi detayları ekleyin."
+            ],
+            "riskFlags": [],
+            "legalReference": "Trafik Mevzuatı"
+        }
 
     def _validate_output(self, data: dict) -> dict:
         key_map = {
@@ -53,10 +69,18 @@ class LLMService:
             print(f"⚠️  [VALIDATE] Geçersiz urgency değeri: '{data.get('urgency')}', 'Orta'ya ayarlandı.")
             data["urgency"] = "Orta"
 
-        try:
-            data["confidence"] = max(0.0, min(1.0, float(data.get("confidence") or 0.75)))
-        except (ValueError, TypeError):
-            data["confidence"] = 0.75
+        # Belirsiz beyan kontrolü — confidence'tan ÖNCE
+        unclear_keywords = ["anlaşılamadı", "anlayamadım", "yetersiz bilgi", "anlam çıkaramadım"]
+        if any(kw in data.get("justification", "").lower() for kw in unclear_keywords):
+            print("⚠️  [VALIDATE] Belirsiz beyan tespit edildi, confidence 0.0'a ayarlandı.")
+            data["confidence"] = 0.0
+            data["fault"] = {"user": 50, "other": 50}
+            data["urgency"] = "Düşük"
+        else:
+            try:
+                data["confidence"] = max(0.0, min(1.0, float(data.get("confidence") or 0.75)))
+            except (ValueError, TypeError):
+                data["confidence"] = 0.75
 
         return data
 
@@ -85,6 +109,25 @@ class LLMService:
         }
 
     async def analyze_accident(self, text: str) -> dict:
+        # 20 karakterden kısa veya kelime sayısı 5'ten az ise direkt belirsiz döndür
+        if len(text.strip()) < 20 or len(text.strip().split()) < 5:
+            print("⚠️  [INPUT] Beyan çok kısa, analiz yapılmıyor.")
+            return {
+                "summary": "Beyan analiz edilemedi.",
+                "type": "Belirsiz",
+                "fault": {"user": 50, "other": 50},
+                "justification": "Kaza beyanınız anlaşılamadı, lütfen daha detaylı bilgi verin.",
+                "confidence": 0.0,
+                "urgency": "Düşük",
+                "recommendedActions": [
+                    "Nerede ve ne zaman olduğunu belirtin.",
+                    "Karşı tarafın ne yaptığını açıklayın.",
+                    "Işık, hız, yön gibi detayları ekleyin."
+                ],
+                "riskFlags": [],
+                "legalReference": "Trafik Mevzuatı"
+            }
+
         system_prompt = """
 Sen bir sigorta şirketinin kıdemli hasar eksperi ve trafik hukuku uzmanısın.
 Kullanıcı sana bir trafik kazasını anlatacak. Görevin:
@@ -109,6 +152,21 @@ Senaryo: "Yeşil ışıkta geçiyordum, ambulans çarptı. Ambulansın ışığ�
 Senaryo: "Kırmızı ışık yaktım ve karşıdan gelen araca çarptım."
 → Kazayı anlatan (user) kusurlu → fault: {"user": 90, "other": 10}  ✓
 
+EĞER KULLANICININ YAZDIĞI TRAFİK KAZASIYLA İLGİLİ DEĞİLSE VEYA ANLAŞILAMIYORSA:
+→ justification alanına "anlaşılamadı" kelimesini içeren bir cümle yaz.
+→ fault: {"user": 50, "other": 50} ver.
+→ confidence: 0.0 ver.
+
+- Eğer beyan trafik kazasıyla ilgili değilse veya çok kısa/anlamsızsa
+  justification'a "anlaşılamadı" yaz ve confidence: 0.0 ver.
+- "Merhaba", "napacağım", "ne yapayım" gibi tek başına gelen ifadeler
+  kaza beyanı sayılmaz.
+
+BUNLAR KAZA BEYANI SAYILMAZ, "anlaşılamadı" döndür:
+- Sadece selamlama: "merhaba", "selam", "iyi günler"
+- Çok kısa ve bağlamsız: "çarptım ne yapacağım", "kaza yaptım"
+- Trafik dışı konular: hava durumu, sohbet, genel sorular
+
 KUSUR BELİRLEME REHBERİ:
 - Kırmızı ışık ihlali          → ihlal eden taraf %75-100 kusurlu
 - Hız sınırı aşımı             → aşan taraf +%25-50 ek kusur
@@ -131,13 +189,10 @@ KUSUR BELİRLEME REHBERİ:
 - confidence: Anlatımın netliğine göre 0.0-1.0
 
 ÖZEL KURALLAR:
-- Kullanıcı kasko veya sigorta kapsam sorusu sorduysa,
-  summary içinde bunu mutlaka yanıtla.
-- recommendedActions kullanıcının ÖZEL durumuna göre yazılmalı,
-  genel "belge topla" tavsiyeleri kabul edilmez.
-- Eğer her iki taraf da kusurlu ise justification'da
-  her tarafın hangi ihlali yaptığını ayrı ayrı yaz.
-  
+- Kullanıcı kasko veya sigorta kapsam sorusu sorduysa summary içinde bunu mutlaka yanıtla.
+- recommendedActions kullanıcının ÖZEL durumuna göre yazılmalı, genel "belge topla" tavsiyeleri kabul edilmez.
+- Eğer her iki taraf da kusurlu ise justification'da her tarafın hangi ihlali yaptığını ayrı ayrı yaz.
+
 JSON ŞEMASI:
 {
   "summary": "...",
@@ -195,7 +250,6 @@ JSON ŞEMASI:
 
         except json.JSONDecodeError as e:
             print(f"❌ [JSON PARSE HATASI]: {e}")
-            print(f"   Ham içerik: {raw_content if 'raw_content' in dir() else 'yok'}")
             return self._get_fallback_analysis()
         except Exception as e:
             print(f"❌ [API HATASI]: {type(e).__name__}: {e}")
