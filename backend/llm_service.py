@@ -1,14 +1,18 @@
 import os
+import os
 import json
 from groq import Groq
 from dotenv import load_dotenv
 
 load_dotenv()
 
-
 class LLMService:
     def __init__(self):
-        self.client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+
+        api_key = os.getenv("GROQ_API_KEY")
+        if not api_key:
+            print("⚠️ [SYSTEM] GROQ_API_KEY bulunamadı!")
+        self.client = Groq(api_key=api_key)
         self.model = "llama-3.1-8b-instant"
 
     def _validate_output(self, data: dict) -> dict:

@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import {
   ShieldCheck, Loader2, CheckCircle, Scale, MapPin,
-  Car, Phone, AlertTriangle, ArrowLeft, Headphones,
-  User, Bell, Zap, Info
+  Car, Phone, AlertTriangle, ArrowLeft, User,
+  Bell, Zap, Info, Lock // Lock ikonu eklendi
 } from 'lucide-react';
 
 const App = () => {
   const [view, setView] = useState('dashboard');
   const [step, setStep] = useState(0);
   const [text, setText] = useState('');
+  const [accessCode, setAccessCode] = useState(''); // Yeni: Erişim kodu state'i
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [errorType, setErrorType] = useState(null);
@@ -28,10 +29,18 @@ const App = () => {
   ];
 
   const handleAnalyze = async () => {
+    // Validasyonlar
     if (text.trim().length < 10) {
       setErrorType('validation');
       return;
     }
+
+    // UI tarafında hızlı boş kontrolü
+    if (accessCode.trim() === "") {
+      setErrorType('auth');
+      return;
+    }
+
     setLoading(true);
     setErrorType(null);
 
@@ -39,14 +48,27 @@ const App = () => {
       const response = await fetch('https://backend.example.com/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: text }),
+        body: JSON.stringify({
+            text: text,
+            access_code: accessCode.trim().toUpperCase() // Kodu Backend'e gönderiyoruz
+        }),
       });
+
+      // Backend 401 döndürürse (Şifre yanlışsa)
+      if (response.status === 401) {
+        setErrorType('auth');
+        throw new Error('Unauthorized');
+      }
+
       if (!response.ok) throw new Error('API Down');
+
       const data = await response.json();
       setResult(data);
       setStep(3);
     } catch (err) {
-      setErrorType('connection');
+        if (err.message !== 'Unauthorized') {
+            setErrorType('connection');
+        }
     } finally {
       setLoading(false);
     }
@@ -55,6 +77,7 @@ const App = () => {
   const resetFlow = () => {
     setStep(0);
     setText('');
+    setAccessCode(''); // Sıfırlandığında kod da silinsin
     setResult(null);
     setErrorType(null);
     navigateTo('dashboard');
@@ -214,8 +237,8 @@ const App = () => {
               <p className="text-gray-400 font-medium italic text-sm font-sans">AI Eksperimiz beyanınızı saniyeler içinde analiz edecek.</p>
             </div>
             <textarea
-              className="w-full p-8 bg-gray-50 border border-gray-100 rounded-3xl focus:ring-4 focus:ring-red-50 focus:border-[#2563EB] outline-none transition-all min-h-[220px] text-lg leading-relaxed shadow-inner placeholder:text-gray-300 font-medium antialiased font-sans"
-              placeholder="Örn: Yağmurlu havada kavşaktan geçerken sol şeritten gelen araç bana vurdu ve kaçtı..."
+              className="w-full p-8 bg-gray-50 border border-gray-100 rounded-3xl focus:ring-4 focus:ring-red-50 focus:border-[#2563EB] outline-none transition-all min-h-[180px] text-lg leading-relaxed shadow-inner placeholder:text-gray-300 font-medium antialiased font-sans"
+              placeholder="Örn: Yağmurlu havada kavşaktan geçerken sol şeritten gelen araç bana vurdu..."
               value={text}
               onChange={(e) => {
                 setText(e.target.value);
@@ -223,9 +246,33 @@ const App = () => {
               }}
             />
 
+            {/* Erişim Kodu Input Alanı */}
+            <div className="space-y-3 pt-2">
+              <div className="flex items-center gap-2 px-1 text-gray-400">
+                <Lock className="w-3.5 h-3.5" />
+                <p className="text-[10px] font-black uppercase tracking-widest font-sans">Erişim Kodu</p>
+              </div>
+              <input
+                type="password"
+                className="w-full p-4 bg-white border border-gray-100 rounded-2xl focus:ring-4 focus:ring-red-50 focus:border-[#2563EB] outline-none transition-all text-sm font-bold shadow-sm placeholder:text-gray-300 font-sans"
+                placeholder="Kodu buraya giriniz..."
+                value={accessCode}
+                onChange={(e) => {
+                  setAccessCode(e.target.value);
+                  if (errorType === 'auth') setErrorType(null);
+                }}
+              />
+            </div>
+
             {errorType === 'validation' && (
               <div className="p-4 bg-amber-50 text-amber-700 rounded-2xl text-xs font-bold border border-amber-100 flex gap-2 animate-in slide-in-from-top-2 font-sans">
                 <AlertTriangle className="w-4 h-4 flex-shrink-0"/> Lütfen kazayı en az birkaç cümleyle açıklayın.
+              </div>
+            )}
+
+            {errorType === 'auth' && (
+              <div className="p-4 bg-red-50 text-[#2563EB] rounded-2xl text-xs font-bold border border-red-100 flex gap-2 animate-in slide-in-from-top-2 font-sans">
+                <Lock className="w-4 h-4 flex-shrink-0"/> Geçersiz erişim kodu. Lütfen tekrar deneyin.
               </div>
             )}
 
@@ -289,7 +336,7 @@ const App = () => {
                <Scale className="absolute -bottom-8 -left-8 w-32 h-32 text-white/5 opacity-50" />
             </div>
 
-            {/* ANALİZ GEREKÇESİ (En Önemli Bölüm) */}
+            {/* ANALİZ GEREKÇESİ */}
             <div className="bg-gray-50 p-6 rounded-3xl border border-gray-100 space-y-3 shadow-inner">
               <h4 className="text-[10px] font-black text-gray-400 uppercase tracking-widest font-sans flex items-center gap-2">
                 <Info className="w-3.5 h-3.5" /> ANALİZ GEREKÇESİ
