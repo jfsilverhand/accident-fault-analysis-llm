@@ -1,4 +1,4 @@
-Uygulama linki: https://app.example.com/
+Uygulama linki: https://app.example.com
 
 🛡️ Accident Fault Analysis: Yapay Zeka Destekli Akıllı Hasar Asistanı
 
@@ -93,5 +93,3 @@ cd frontend
 npm install
 
 npm run dev
-
-Developed by [Adın Soyadın] for Example Insurer Digital Innovation.
