@@ -84,7 +84,7 @@ const App = () => {
     <header className="bg-white border-b border-gray-100 sticky top-0 z-50 px-6 py-4 flex justify-between items-center shadow-sm">
       <div className="flex items-center gap-4">
         <div className="flex flex-col">
-          <span className="text-[#2563EB] font-black text-2xl tracking-tighter leading-none font-sans">Example Insurer</span>
+          <span className="text-[#2563EB] font-black text-2xl tracking-tighter leading-none font-sans">Accident Fault Analysis</span>
           <span className="text-[9px] font-bold text-gray-400 tracking-[0.2em] mt-0.5 uppercase font-sans">Sigorta</span>
         </div>
       </div>
@@ -431,7 +431,7 @@ const App = () => {
           {view === 'dashboard' ? renderDashboard() : renderAccidentFlow()}
         </main>
         <footer className="p-10 border-t border-gray-50 text-center">
-          <p className="text-[10px] font-bold text-gray-300 uppercase tracking-[0.4em] font-sans">© 2026 Example Insurer SİGORTA A.Ş.</p>
+          <p className="text-[10px] font-bold text-gray-300 uppercase tracking-[0.4em] font-sans">© 2026 Accident Fault Analysis</p>
         </footer>
       </div>
     </div>

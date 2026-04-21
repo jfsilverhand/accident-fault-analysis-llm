@@ -129,7 +129,7 @@ class LLMService:
             }
 
         system_prompt = """
-Sen bir sigorta şirketinin kıdemli hasar eksperi ve trafik hukuku uzmanısın.
+Sen bağımsız ve kıdemli bir hasar eksperi ve trafik hukuku uzmanısın.
 Kullanıcı sana bir trafik kazasını anlatacak. Görevin:
 
 1. Olayı tarafsız ve hukuki açıdan analiz etmek
