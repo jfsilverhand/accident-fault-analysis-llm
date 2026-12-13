@@ -1,95 +1,50 @@
-Uygulama linki: https://app.example.com
+# Accident Fault Analysis with an LLM
 
-🛡️ Accident Fault Analysis: Yapay Zeka Destekli Akıllı Hasar Asistanı
+A prototype that turns a free-text accident description (Turkish) into a structured claim report: fault split, legal rationale, urgency and recommended next steps.
 
-English Version Below
+## How it works
 
-Accident Fault Analysis, kaza yapan sigortalıların beyanlarını doğal dil işleme (NLP) ile anlık olarak analiz eden, kusur dağılımını TRAMER kurallarına göre hesaplayan ve kullanıcıyı hem hukuki hem de teknik süreçlerde yönlendiren bir Yapay Zeka (AI) Prototipidir.
+1. The user describes the accident in free text.
+2. A FastAPI backend sends the text to Llama 3.1 8B Instant through the Groq API, using JSON mode.
+3. The model output is validated against a Pydantic schema (summary, accident type, fault split, justification, confidence, urgency, recommended actions).
+4. A rule layer ("logic guard") applies deterministic regex rules for clear-cut cases such as hit-and-run and rear-end collisions, so the result in those cases does not depend on the model.
+5. The prompt refers to Articles 71 and 84 of the Turkish Highway Traffic Law and to the fault-allocation rules used in Turkish traffic insurance.
 
-Bu proje, geleneksel hasar bildirim süreçlerini dijitalleştirerek bir sigorta şirketinin dijital dönüşüm vizyonuna katkı sağlamak amacıyla geliştirilmiştir.
+The analysis endpoint is protected by an access code that is checked on the backend.
 
-🧠 Ana Odak: Yapay Zeka ve Karar Mekanizması
+## Tech stack
 
-Projenin kalbinde Groq (Llama 3.1 8B Instant) altyapısı yer almaktadır. Uygulama sadece bir metin kutusu değil, arkada çalışan karmaşık bir hukuk ve eksper mantığı barındırır:
+- Backend: FastAPI, Uvicorn, Pydantic, python-dotenv
+- LLM: Groq API, `llama-3.1-8b-instant`
+- Frontend: React, Tailwind CSS, Lucide icons
 
-Doğal Dil İşleme (NLP): Kullanıcının "Yağmurlu havada ambulans bana yandan vurdu" gibi serbest metinlerini anlar.
-
-TRAMER & KTK Entegrasyonu: Karayolları Trafik Kanunu Madde 71 ve 84 gibi gerçek mevzuat kurallarını analizlerine temel alır.
-
-Logic Guard (Mantık Muhafızı): Yapay zekanın halüsinasyon görmesini engelleyen, "Vur-Kaç" veya "Arkadan Çarpma" gibi kesin vakalarda %100 doğruluk sağlayan özel bir backend katmanı içerir.
-
-🛠️ Teknolojik Yığın
-
-Backend: FastAPI (Python), Uvicorn, Pydantic
-
-Frontend: React, Tailwind CSS, Lucide Icons
-
-AI: Groq API (Llama 3.1 8B)
-
-Validation: JSON Mode & Regex-based Logic Guards
-
-⚠️ Prototip Durumu Hakkında Not
-
-Bu uygulama bir Kavram Kanıtlama (PoC) çalışmasıdır.
-
-Arayüzde görülen "Poliçeleriniz", "Çekici Çağır" gibi butonlar kurumsal kimlik bütünlüğü için eklenmiş maket (mockup) öğelerdir.
-
-Uygulamanın asıl işlevsel gücü, kaza anlatımını saniyeler içinde profesyonel bir hasar raporuna dönüştüren LLM (Yapay Zeka) Servisidir.
-
----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-
-🛡️ Accident Fault Analysis: AI-Powered Smart Claims Assistant
-
-Accident Fault Analysis is an AI Prototype that instantly analyzes accident reports using Natural Language Processing (NLP), calculates fault distribution according to TRAMER (Traffic Insurance Information Center) rules, and guides the user through both legal and technical claim processes.
-
-This project was developed to contribute to Example Insurer's digital transformation vision by digitizing traditional claim notification workflows.
-
-🧠 Core Focus: AI & Decision Engine
-
-At the heart of the project lies the Groq (Llama 3.1 8B Instant) infrastructure. The application is more than just a text box; it houses complex legal and expert logic running in the background:
-
-Natural Language Processing (NLP): Understands free-form user input like "An ambulance hit me from the side while it was raining."
-
-TRAMER & Traffic Law Integration: Bases its analysis on actual regulations such as Articles 71 and 84 of the Turkish Highway Traffic Law.
-
-Logic Guard: A specialized backend layer that prevents AI hallucinations and ensures 100% accuracy in definitive cases like "Hit and Run" or "Rear-end Collisions."
-
-🛠️ Tech Stack
-
-Backend: FastAPI (Python), Uvicorn, Pydantic
-
-Frontend: React, Tailwind CSS, Lucide Icons
-
-AI Engine: Groq Cloud API (Llama 3.1 8B)
-
-Data Integrity: Strict JSON Schema Validation
-
-⚠️ Note on Prototype Status
-
-This application is a Proof of Concept (PoC).
-
-UI elements such as "Policies," "Call Tow Truck," or "Mini Repair" are mockups included to demonstrate corporate UI/UX integrity.
-
-The true functional power of the application lies in its LLM (AI) Service, which transforms raw accident descriptions into professional claim reports within seconds.
-
-🚀 Setup & Installation / Kurulum
-
-Clone the repo: git clone https://github.com/jfsilverhand/accident-fault-analysis-llm.git
+## Setup
 
 Backend:
 
+```bash
 cd backend
-
 pip install -r requirements.txt
-
-Create .env and add GROQ_API_KEY=your_key
-
+# create backend/.env with:
+#   GROQ_API_KEY=<your key>
+#   DEMO_ACCESS_CODE=<any code you choose>
 python main.py
+```
 
 Frontend:
 
+```bash
 cd frontend
-
 npm install
-
 npm run dev
+```
+
+The frontend sends requests to a hosted backend URL that is hard-coded in `frontend/src/App.jsx`. Change it to `http://localhost:8000/analyze` to run everything locally. Enter the same access code in the UI.
+
+## Limitations
+
+- This is a proof of concept. There is no evaluation set, so accuracy of the fault split has not been measured.
+- The rule layer only covers a few accident patterns; everything else relies on the model output.
+- Some UI screens (policies, tow truck, repair) are non-functional mockups.
+- CORS is open to all origins and the access code is a simple shared secret. It is not production-grade authentication.
+- Output is not legal advice.
