@@ -39,7 +39,7 @@ npm install
 npm run dev
 ```
 
-The frontend sends requests to a hosted backend URL that is hard-coded in `frontend/src/App.jsx`. Change it to `http://localhost:8000/analyze` to run everything locally. Enter the same access code in the UI.
+The frontend reads the backend base URL from the `VITE_API_URL` environment variable (for example in `frontend/.env`: `VITE_API_URL=https://your-backend.example.com`). If it is not set, it defaults to `http://localhost:8000`, so no configuration is needed to run everything locally. Enter the same access code in the UI.
 
 ## Limitations
 
